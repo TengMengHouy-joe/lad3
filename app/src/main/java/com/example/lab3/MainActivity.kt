@@ -128,6 +128,7 @@ fun ExpenseTrackerApp(tag: String) {
                     }
                 }
             }
+
         },
         onUndoDelete = {
             undoDelete()
