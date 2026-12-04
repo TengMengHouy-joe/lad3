@@ -1,23 +1,56 @@
+
 package com.example.lab3.data
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import java.time.LocalDate
 
 data class Expense(
     val id: String,
     val amount: Double,
-    val currency: String = "USD",
+    val currency: String = "KHR",
     val category: String,
     val date: LocalDate,
     val remark: String? = null
 )
 
-
 val sampleExpenses = listOf(
-    Expense("1", 12.50, "USD", "Food", LocalDate.now(), "Lunch"),
-    Expense("2", 45.00, "USD", "Transport", LocalDate.now().minusDays(1), "Gas"),
-    Expense("3", 120.00, "USD", "Shopping", LocalDate.now().minusDays(2), "Clothes"),
-    Expense("4", 8.00, "USD", "Food", LocalDate.now().minusDays(3), "Coffee"),
-    Expense("5", 60.00, "USD", "Bills", LocalDate.now().minusDays(4), "Internet")
+    Expense(
+        id = "1",
+        amount = 12.50,
+        currency = "USD",
+        category = "Food",
+        date = LocalDate.now(),
+        remark = "Lunch"
+    ),
+    Expense(
+        id = "2",
+        amount = 45.00,
+        currency = "USD",
+        category = "Transport",
+        date = LocalDate.now().minusDays(1),
+        remark = "Gas"
+    ),
+    Expense(
+        id = "3",
+        amount = 120.00,
+        currency = "USD",
+        category = "Shopping",
+        date = LocalDate.now().minusDays(2),
+        remark = "Clothes"
+    ),
+    Expense(
+        id = "4",
+        amount = 8.00,
+        currency = "USD",
+        category = "Food",
+        date = LocalDate.now().minusDays(3),
+        remark = "Coffee"
+    ),
+    Expense(
+        id = "5",
+        amount = 60.00,
+        currency = "USD",
+        category = "Bills",
+        date = LocalDate.now().minusDays(4),
+        remark = "Internet"
+    )
 )

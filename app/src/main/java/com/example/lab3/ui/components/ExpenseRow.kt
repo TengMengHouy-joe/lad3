@@ -1,5 +1,7 @@
+
 package com.example.lab3.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,12 +23,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.lab3.R
 import com.example.lab3.data.Expense
+import com.example.lab3.ui.theme.Lab3Theme
 import java.time.LocalDate
 
 @Composable
 fun ExpenseRow(
     expense: Expense,
     onDeleteExpense: (Expense) -> Unit,
+    onClickExpense: (Expense) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -35,7 +39,10 @@ fun ExpenseRow(
             .padding(
                 vertical = dimensionResource(id = R.dimen.padding_extra_small),
                 horizontal = dimensionResource(id = R.dimen.padding_normal)
-            ),
+            )
+            .clickable {
+                onClickExpense(expense)
+            },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -54,32 +61,43 @@ fun ExpenseRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = getCategoryDisplayName(expense.category),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.titleMedium
                 )
+
                 Text(
                     text = expense.date.toString(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall
                 )
+
                 expense.remark?.let { remark ->
                     if (remark.isNotBlank()) {
                         Text(
                             text = remark,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                alpha = 0.8f
+                            )
                         )
                     }
                 }
             }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "${expense.currency} ${"%.2f".format(expense.amount)}",
+                    text = "${expense.currency} ${
+                        "%.2f".format(expense.amount)
+                    }",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = dimensionResource(id = R.dimen.padding_small))
+                    modifier = Modifier.padding(
+                        end = dimensionResource(id = R.dimen.padding_small)
+                    )
                 )
-                IconButton(onClick = { onDeleteExpense(expense) }) {
+
+                IconButton(
+                    onClick = {
+                        onDeleteExpense(expense)
+                    }
+                ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = stringResource(id = R.string.delete),
@@ -94,8 +112,18 @@ fun ExpenseRow(
 @Preview(showBackground = true)
 @Composable
 fun ExpenseRowPreview() {
-    ExpenseRow(
-        expense = Expense("1", 12.50, "USD", "Food", LocalDate.now(), "Lunch"),
-        onDeleteExpense = {}
-    )
+    Lab3Theme {
+        ExpenseRow(
+            expense = Expense(
+                "1",
+                12.50,
+                "USD",
+                "Food",
+                LocalDate.now(),
+                "Lunch"
+            ),
+            onDeleteExpense = {},
+            onClickExpense = {}
+        )
+    }
 }
