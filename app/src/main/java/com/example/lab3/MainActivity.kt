@@ -5,36 +5,24 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import com.example.lab3.data.Expense
-import com.example.lab3.data.sampleExpenses
 import com.example.lab3.ui.ExpenseDashboard
 import com.example.lab3.ui.ExpenseDetailScreen
 import com.example.lab3.ui.ExpenseFormScreen
 import com.example.lab3.ui.theme.Lab3Theme
+import com.example.lab3.viewmodel.ExpenseViewModel
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -80,98 +68,37 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun ExpenseTrackerApp(tag: String) {
+fun ExpenseTrackerApp(
+    tag: String,
+    expenseViewModel: ExpenseViewModel = viewModel()
+) {
+    val uiState by expenseViewModel.uiState.collectAsStateWithLifecycle()
 
-    // Expense data
-    val expenses = remember {
-        mutableStateListOf<Expense>().apply {
-            addAll(sampleExpenses)
-        }
-    }
-
-    // Deleted expense information for Undo
-    var recentlyDeletedExpense by remember {
-        mutableStateOf<Expense?>(null)
-    }
-
-    var recentlyDeletedIndex by remember {
-        mutableIntStateOf(-1)
-    }
-
-    // Snackbar
     val snackbarHostState = remember {
         SnackbarHostState()
     }
 
     val scope = rememberCoroutineScope()
 
-    val snackbarMessage = stringResource(
-        id = R.string.expense_deleted
-    )
-
-    val undoActionLabel = stringResource(
-        id = R.string.undo
-    )
-
-    // Navigation 3 back stack
     val backStack = rememberNavBackStack(
         DashboardRoute
     )
 
-    // Restore a deleted expense
-    fun undoDelete() {
-        recentlyDeletedExpense?.let { restored ->
-
-            val indexToInsert =
-                if (recentlyDeletedIndex in 0..expenses.size) {
-                    recentlyDeletedIndex
-                } else {
-                    0
-                }
-
-            expenses.add(indexToInsert, restored)
-
-            Log.d(
-                tag,
-                "Expense restored: id=${restored.id}"
-            )
-
-            recentlyDeletedExpense = null
-            recentlyDeletedIndex = -1
-        }
-    }
-
-    // Delete an expense and show Undo Snackbar
-    fun deleteExpense(expense: Expense) {
-
-        val index = expenses.indexOfFirst {
-            it.id == expense.id
-        }
-
-        if (index == -1) return
-
-        recentlyDeletedExpense = expense
-        recentlyDeletedIndex = index
-
-        expenses.removeAt(index)
-
-        Log.d(
-            tag,
-            "Expense deleted: id=${expense.id}"
-        )
-
-        scope.launch {
-
+    // Show Undo snackbar after an expense is deleted.
+    LaunchedEffect(uiState.recentlyDeleted) {
+        if (uiState.recentlyDeleted) {
             snackbarHostState.currentSnackbarData?.dismiss()
 
             val result = snackbarHostState.showSnackbar(
-                message = snackbarMessage,
-                actionLabel = undoActionLabel,
+                message = "Expense deleted",
+                actionLabel = "Undo",
                 duration = SnackbarDuration.Short
             )
 
             if (result == SnackbarResult.ActionPerformed) {
-                undoDelete()
+                expenseViewModel.undoDelete()
+            } else {
+                expenseViewModel.clearUndoState()
             }
         }
     }
@@ -191,42 +118,45 @@ fun ExpenseTrackerApp(tag: String) {
             entry<DashboardRoute> {
 
                 ExpenseDashboard(
-                    expenses = expenses,
+                    expenses = uiState.expenses,
 
                     onAddExpense = {
-                        // Open an empty form
-                        backStack.add(
-                            FormRoute()
-                        )
+                        backStack.add(FormRoute())
                     },
 
                     onClickExpense = { expense ->
-                        // Open selected expense details
                         backStack.add(
                             DetailRoute(expense.id)
                         )
                     },
 
                     onDeleteExpense = { expense ->
-                        deleteExpense(expense)
+                        expenseViewModel.deleteExpense(expense)
                     },
 
                     onUndoDelete = {
-                        undoDelete()
+                        expenseViewModel.undoDelete()
                     },
 
-                    canUndo = recentlyDeletedExpense != null,
+                    canUndo = uiState.recentlyDeleted,
 
-                    snackbarHostState = snackbarHostState
+                    snackbarHostState = snackbarHostState,
+
+                    isLoading = uiState.isLoading,
+
+                    error = uiState.error,
+
+                    onRetry = {
+                        expenseViewModel.retry()
+                    }
                 )
             }
 
             // DETAIL
             entry<DetailRoute> { route ->
 
-                val selectedExpense = expenses.firstOrNull {
-                    it.id == route.expenseId
-                }
+                val selectedExpense = uiState.expenses
+                    .firstOrNull { it.id == route.expenseId }
 
                 ExpenseDetailScreen(
                     expense = selectedExpense,
@@ -238,16 +168,14 @@ fun ExpenseTrackerApp(tag: String) {
                     },
 
                     onEdit = { expense ->
-                        // Open form with existing expense ID
                         backStack.add(
                             FormRoute(expense.id)
                         )
                     },
 
                     onDelete = { expense ->
-                        deleteExpense(expense)
+                        expenseViewModel.deleteExpense(expense)
 
-                        // Return to Dashboard
                         if (backStack.size > 1) {
                             backStack.removeLastOrNull()
                         }
@@ -255,12 +183,13 @@ fun ExpenseTrackerApp(tag: String) {
                 )
             }
 
-
-// FORM
+            // FORM
             entry<FormRoute> { route ->
 
                 val existingExpense = route.expenseId?.let { id ->
-                    expenses.firstOrNull { it.id == id }
+                    uiState.expenses.firstOrNull {
+                        it.id == id
+                    }
                 }
 
                 ExpenseFormScreen(
@@ -274,26 +203,19 @@ fun ExpenseTrackerApp(tag: String) {
 
                     onSave = { savedExpense ->
 
-                        val existingIndex = expenses.indexOfFirst {
-                            it.id == savedExpense.id
-                        }
-
-                        if (existingIndex >= 0) {
-                            // Update existing expense
-                            expenses[existingIndex] = savedExpense
+                        if (route.expenseId != null) {
+                            expenseViewModel.updateExpense(savedExpense)
                         } else {
-                            // Add new expense
-                            expenses.add(0, savedExpense)
+                            expenseViewModel.addExpense(savedExpense)
                         }
 
-                        // Return directly to Dashboard
+                        // Return to Dashboard.
                         while (backStack.size > 1) {
                             backStack.removeLastOrNull()
                         }
                     }
                 )
             }
-
         }
     )
 }

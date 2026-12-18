@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -60,8 +62,12 @@ fun ExpenseDashboard(
     canUndo: Boolean = false,
     snackbarHostState: SnackbarHostState = remember {
         SnackbarHostState()
-    }
+    },
+    isLoading: Boolean = false,
+    error: String? = null,
+    onRetry: () -> Unit = {}
 ) {
+
     // Remember selected category during screen rotation.
     var selectedCategory by rememberSaveable {
         mutableStateOf("All")
@@ -76,7 +82,7 @@ fun ExpenseDashboard(
         "Other"
     )
 
-    // Part 4: Filter expenses.
+    // Filter expenses.
     val filteredExpenses = if (selectedCategory == "All") {
         expenses
     } else {
@@ -85,13 +91,14 @@ fun ExpenseDashboard(
         }
     }
 
-    // Part 5: Calculate total in KHR.
+    // Calculate total in KHR.
     val totalKhr = filteredExpenses.sumOf { expense ->
         convertToKhr(expense.amount, expense.currency)
     }
 
     Scaffold(
         modifier = modifier,
+
         topBar = {
             TopAppBar(
                 title = {
@@ -110,9 +117,11 @@ fun ExpenseDashboard(
                 }
             )
         },
+
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState)
         },
+
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAddExpense,
@@ -127,140 +136,215 @@ fun ExpenseDashboard(
                 }
             )
         }
+
     ) { innerPadding ->
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(
-                bottom = dimensionResource(R.dimen.padding_normal)
-            ),
-            verticalArrangement = Arrangement.spacedBy(
-                dimensionResource(R.dimen.padding_small)
-            )
-        ) {
+        when {
 
-            // Total expenses in KHR.
-            item {
-                TotalDisplay(
-                    totalAmount = totalKhr,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            // Loading state
+            isLoading -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator()
+
+                    Text(
+                        text = "Loading expenses...",
+                        modifier = Modifier.padding(top = 16.dp),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
             }
 
-            // Category filter.
-            item {
+            // API error state
+            error != null -> {
                 Column(
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "Filter by Category",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(
-                            horizontal = dimensionResource(R.dimen.padding_normal)
-                        )
+                        text = "Unable to load expenses",
+                        style = MaterialTheme.typography.titleLarge
                     )
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(
-                                horizontal = dimensionResource(R.dimen.padding_normal)
-                            ),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Text(
+                        text = error,
+                        modifier = Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.padding(top = 16.dp)
                     ) {
-                        categories.forEach { category ->
-                            FilterChip(
-                                selected = selectedCategory == category,
-                                onClick = {
-                                    selectedCategory = category
-                                },
-                                label = {
-                                    Text(
-                                        if (category == "All") {
-                                            "All"
-                                        } else {
-                                            getCategoryDisplayName(category)
+                        Text("Retry")
+                    }
+                }
+            }
+
+            // Normal dashboard
+            else -> {
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+
+                    contentPadding = PaddingValues(
+                        bottom = dimensionResource(R.dimen.padding_normal)
+                    ),
+
+                    verticalArrangement = Arrangement.spacedBy(
+                        dimensionResource(R.dimen.padding_small)
+                    )
+                ) {
+
+                    // Total expenses in KHR.
+                    item {
+                        TotalDisplay(
+                            totalAmount = totalKhr,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    // Category filter.
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Filter by Category",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(
+                                    horizontal = dimensionResource(
+                                        R.dimen.padding_normal
+                                    )
+                                )
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(
+                                        rememberScrollState()
+                                    )
+                                    .padding(
+                                        horizontal = dimensionResource(
+                                            R.dimen.padding_normal
+                                        )
+                                    ),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                categories.forEach { category ->
+                                    FilterChip(
+                                        selected = selectedCategory == category,
+                                        onClick = {
+                                            selectedCategory = category
+                                        },
+                                        label = {
+                                            Text(
+                                                if (category == "All") {
+                                                    "All"
+                                                } else {
+                                                    getCategoryDisplayName(category)
+                                                }
+                                            )
                                         }
                                     )
                                 }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Category breakdown follows the selected filter.
-            item {
-                CategoryView(
-                    expenses = filteredExpenses
-                )
-            }
-
-            // Expense list heading.
-            item {
-                Text(
-                    text = "Recent Expenses",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(
-                        horizontal = dimensionResource(R.dimen.padding_normal)
-                    )
-                )
-            }
-
-            // Empty state or filtered expense list.
-            if (filteredExpenses.isEmpty()) {
-                item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                horizontal = dimensionResource(R.dimen.padding_normal)
-                            ),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    dimensionResource(R.dimen.padding_large)
-                                ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = if (selectedCategory == "All") {
-                                    "No expenses yet"
-                                } else {
-                                    "No expenses in this category"
-                                },
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            Text(
-                                text = "Add an expense to see it here.",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-
-                            Button(onClick = onAddExpense) {
-                                Text("Add Expense")
                             }
                         }
                     }
-                }
-            } else {
-                items(
-                    items = filteredExpenses,
-                    key = { expense -> expense.id }
-                ) { expense ->
-                    ExpenseRow(
-                        expense = expense,
-                        onDeleteExpense = onDeleteExpense,
-                        onClickExpense = onClickExpense
-                    )
+
+                    // Category breakdown.
+                    item {
+                        CategoryView(
+                            expenses = filteredExpenses
+                        )
+                    }
+
+                    // Expense list heading.
+                    item {
+                        Text(
+                            text = "Recent Expenses",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(
+                                horizontal = dimensionResource(
+                                    R.dimen.padding_normal
+                                )
+                            )
+                        )
+                    }
+
+                    // Empty state or filtered expense list.
+                    if (filteredExpenses.isEmpty()) {
+
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        horizontal = dimensionResource(
+                                            R.dimen.padding_normal
+                                        )
+                                    ),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            dimensionResource(
+                                                R.dimen.padding_large
+                                            )
+                                        ),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = if (selectedCategory == "All") {
+                                            "No expenses yet"
+                                        } else {
+                                            "No expenses in this category"
+                                        },
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+
+                                    Text(
+                                        text = "Add an expense to see it here.",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+
+                                    Button(onClick = onAddExpense) {
+                                        Text("Add Expense")
+                                    }
+                                }
+                            }
+                        }
+
+                    } else {
+
+                        items(
+                            items = filteredExpenses,
+                            key = { expense -> expense.id }
+                        ) { expense ->
+
+                            ExpenseRow(
+                                expense = expense,
+                                onDeleteExpense = onDeleteExpense,
+                                onClickExpense = onClickExpense
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -278,7 +362,10 @@ fun DashboardScreen(
     canUndo: Boolean = false,
     snackbarHostState: SnackbarHostState = remember {
         SnackbarHostState()
-    }
+    },
+    isLoading: Boolean = false,
+    error: String? = null,
+    onRetry: () -> Unit = {}
 ) {
     ExpenseDashboard(
         expenses = expenses,
@@ -288,6 +375,9 @@ fun DashboardScreen(
         onClickExpense = onClickExpense,
         modifier = modifier,
         canUndo = canUndo,
-        snackbarHostState = snackbarHostState
+        snackbarHostState = snackbarHostState,
+        isLoading = isLoading,
+        error = error,
+        onRetry = onRetry
     )
 }
